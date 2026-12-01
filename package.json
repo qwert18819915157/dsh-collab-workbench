@@ -1,0 +1,51 @@
+{
+  "name": "collab-shell",
+  "version": "0.1.0",
+  "description": "多 Agent 协作工作台 —— DeepSeek Harness (DSH) 插件：把多个独立 DSH 实例组织成可派单、可复核、可审计的协作团队。",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime"
+      ],
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "files": [
+    "lib/",
+    "orchestrator/",
+    "docs/",
+    "cordis.patch.yml",
+    "config.example.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "multi-agent",
+    "agent-collaboration",
+    "workbench",
+    "plugin",
+    "orchestrator"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "qwert18819915157",
+  "license": "MIT"
+}
