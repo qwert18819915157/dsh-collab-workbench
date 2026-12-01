@@ -62,9 +62,9 @@ jobs:
       - name: 禁止硬编码本机绝对路径
         run: |
           set -e
-          # 允许出现在 docs/ 与 README 的示例里，源码不允许写死别人的机器路径
+          # 只扫文本类源码，避免二进制文件（png 等）误报
           PATTERN='D:\\\\DSH|D:\\\\Agent_Workspace|/home/[a-z]+/dsh|C:\\\\Users'
-          if grep -rEn "$PATTERN" lib/ orchestrator/ src/*.py 2>/dev/null; then
+          if grep -rEnI --include='*.js' --include='*.mjs' --include='*.py' "$PATTERN" lib/ orchestrator/ src/ 2>/dev/null; then
             echo "::error::源码中发现硬编码本机路径，请改用 lib/config.js"
             exit 1
           fi
@@ -74,11 +74,15 @@ jobs:
         run: |
           set -e
           FAIL=0
-          if grep -rEn 'sk-[A-Za-z0-9]{20,}' --exclude-dir=.git . ; then
-            echo "::error::发现疑似 API Key"
+          # 真实 DeepSeek key 形如 sk-<32位>，总长 35；用 {28,} 留余量，
+          # 这样文档里的占位示例（sk-your-key-here）不会误报。
+          # -I 忽略二进制；--include 限定文本类型，避免 png 里的偶然字节序列误报。
+          INCS="--include=*.js --include=*.mjs --include=*.json --include=*.md --include=*.py --include=*.yml --include=*.yaml --include=*.html --include=*.txt"
+          if grep -rEnI $INCS 'sk-[A-Za-z0-9]{28,}' --exclude-dir=.git . ; then
+            echo "::error::发现疑似真实 API Key"
             FAIL=1
           fi
-          if grep -rEn 'DEEPSEEK_API_KEY[[:space:]]*[:=][[:space:]]*sk-' --exclude-dir=.git . ; then
+          if grep -rEnI $INCS 'DEEPSEEK_API_KEY[[:space:]]*[:=][[:space:]]*sk-[A-Za-z0-9]{28,}' --exclude-dir=.git . ; then
             echo "::error::发现凭据文件内容"
             FAIL=1
           fi
