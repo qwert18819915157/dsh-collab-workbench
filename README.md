@@ -1,8 +1,47 @@
 # DSH Collab Workbench
 
+[![CI](https://github.com/qwert18819915157/dsh-collab-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/qwert18819915157/dsh-collab-workbench/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org)
+
 多 Agent 协作工作台 —— 一个 **DeepSeek Harness (DSH)** 插件，让多个独立运行的 agent 实例在同一界面里并行工作、互相派单、交叉复核。
 
-> 界面形态：在 DSH 里点侧边栏「多 Agent 协作」，进入全屏工作台。左边是各 agent 的**官方对话区**（iframe 内嵌真实 DSH 界面），中间是派单/调度，右边是交付物与裁决。
+> 在 DSH 里点侧边栏「多 Agent 协作」进入全屏工作台：左侧是各 agent 的**官方对话区**（iframe 内嵌真实 DSH 界面），中间是派单/调度，右侧是交付物与裁决。
+>
+> 📷 界面截图见 [docs/screenshot-workbench.png](./docs/screenshot-workbench.png)（待补充）
+
+---
+
+## 为什么做这个
+
+单 agent 有个天花板：**它自己写、自己审，盲区永远是盲区**。
+
+想让它"审自己"，往往只是换个语气重说一遍。真正有效的是**换一个独立的实例**去审——不同的上下文、不同的会话历史、可能不同的模型，才有机会看出另一方看不到的问题。
+
+但 DSH 是单实例的。于是这个插件做的事很简单：**把 N 个独立 DSH 实例摆在一个工作台里，让它们像同事一样交接工作。** 每个 agent 都是完整的、真实运行的 DSH，有自己的人格、记忆和工具权限——不是同一个模型在自我对话。
+
+设计上刻意选了"落盘协作"而非"消息直连"：派工单、交付物、裁决都是文件。代价是实时性差一点，换来的是**全程可审计、断电可恢复、人能随时介入**。
+
+---
+
+## 快速开始（3 步）
+
+前提：已安装 DSH，且已准备好至少 2 个独立 `DSH_HOME`（各自带自己的 `.credentials.yaml`）。
+
+```powershell
+# 1. 克隆 + 配置
+git clone https://github.com/qwert18819915157/dsh-collab-workbench.git
+cd dsh-collab-workbench
+Copy-Item config.example.json config.json     # 然后编辑它：填你的 workspaceRoot 和 agent home/port
+
+# 2. 装进 DSH 宿主（覆盖到实际加载位置）
+Copy-Item .\lib\* "<你的 DSH_HOME>\profiles\web\node_modules\collab-shell\lib\" -Force
+Copy-Item .\package.json, .\cordis.patch.yml "<你的 DSH_HOME>\profiles\web\node_modules\collab-shell\" -Force
+
+# 3. 重启 DSH 桌面壳 → 侧边栏出现「多 Agent 协作」
+```
+
+详细的安装、配置项与使用流程见下文。
 
 ---
 

@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    name: 语法与配置校验
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: JS 语法检查（node --check）
+        run: |
+          set -e
+          for f in lib/*.js orchestrator/*.mjs; do
+            echo "checking $f"
+            node --check "$f"
+          done
+
+      - name: JSON 合法性
+        run: |
+          set -e
+          for f in package.json config.example.json; do
+            echo "checking $f"
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))"
+          done
+
+      - name: Python 语法检查
+        run: |
+          python -m py_compile src/gen-collab-plugin.py
+          echo "python OK"
+
+      - name: 安装 YAML 解析器
+        run: pip install --quiet pyyaml
+
+      - name: YAML 合法性
+        run: |
+          python -c "import yaml; yaml.safe_load(open('cordis.patch.yml')); print('cordis.patch.yml OK')"
+          python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml')); print('ci.yml OK')"
+
+  leak-guard:
+    name: 防泄漏扫描
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 禁止硬编码本机绝对路径
+        run: |
+          set -e
+          # 允许出现在 docs/ 与 README 的示例里，源码不允许写死别人的机器路径
+          PATTERN='D:\\\\DSH|D:\\\\Agent_Workspace|/home/[a-z]+/dsh|C:\\\\Users'
+          if grep -rEn "$PATTERN" lib/ orchestrator/ src/*.py 2>/dev/null; then
+            echo "::error::源码中发现硬编码本机路径，请改用 lib/config.js"
+            exit 1
+          fi
+          echo "✅ 无硬编码本机路径"
+
+      - name: 禁止提交 API Key / 凭据
+        run: |
+          set -e
+          FAIL=0
+          if grep -rEn 'sk-[A-Za-z0-9]{20,}' --exclude-dir=.git . ; then
+            echo "::error::发现疑似 API Key"
+            FAIL=1
+          fi
+          if grep -rEn 'DEEPSEEK_API_KEY[[:space:]]*[:=][[:space:]]*sk-' --exclude-dir=.git . ; then
+            echo "::error::发现凭据文件内容"
+            FAIL=1
+          fi
+          if [ -f config.json ]; then
+            echo "::error::config.json 不应被提交（已在 .gitignore）"
+            FAIL=1
+          fi
+          [ "$FAIL" -eq 0 ] && echo "✅ 无凭据泄漏"
+
+  config-smoke:
+    name: 配置模块冒烟测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 默认值可加载
+        run: |
+          node -e "
+          import('./lib/config.js').then(m => {
+            const c = m.config;
+            if (!c.workspaceRoot) throw new Error('workspaceRoot 缺失');
+            if (!Array.isArray(c.agents) || c.agents.length === 0) throw new Error('agents 缺失');
+            for (const a of c.agents) {
+              if (!a.port || !a.home) throw new Error('agent 配置不完整: ' + JSON.stringify(a));
+            }
+            console.log('defaults OK:', c.workspaceRoot, c.agents.map(a => a.id + ':' + a.port).join(','));
+          })"
+
+      - name: 环境变量可覆盖
+        run: |
+          DSH_COLLAB_WORKSPACE=/tmp/test-ws node -e "
+          import('./lib/config.js').then(m => {
+            if (m.config.workspaceRoot !== '/tmp/test-ws') throw new Error('环境变量覆盖失败');
+            console.log('env override OK');
+          })"
+
+      - name: config.json 可覆盖
+        run: |
+          echo '{"workspaceRoot":"/tmp/from-file","agents":[{"id":"x","port":4001,"home":"/tmp/x-home"}]}' > config.json
+          node -e "
+          import('./lib/config.js').then(m => {
+            if (m.config.workspaceRoot !== '/tmp/from-file') throw new Error('config.json 覆盖失败');
+            if (m.config.agents[0].id !== 'x') throw new Error('agents 覆盖失败');
+            console.log('file override OK');
+          })"
+          rm -f config.json

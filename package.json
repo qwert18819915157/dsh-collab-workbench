@@ -46,6 +46,14 @@
   "engines": {
     "node": ">=20"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qwert18819915157/dsh-collab-workbench.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qwert18819915157/dsh-collab-workbench/issues"
+  },
+  "homepage": "https://github.com/qwert18819915157/dsh-collab-workbench#readme",
   "author": "qwert18819915157",
   "license": "MIT"
 }
