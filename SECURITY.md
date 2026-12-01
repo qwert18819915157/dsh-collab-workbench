@@ -4,12 +4,14 @@
 
 **请不要通过公开 Issue 报告安全问题。**
 
-请通过以下任一方式私下联系维护者：
+请使用 GitHub 的私密漏洞报告通道：
 
-- 在本仓库 **Security** 标签页使用 [Report a vulnerability](https://github.com/qwert18819915157/dsh-collab-workbench/security/advisories/new)（推荐）
-- 或发邮件至 `2050431267@qq.com`，标题注明 `[SECURITY] dsh-collab-workbench`
+👉 [Report a vulnerability](https://github.com/qwert18819915157/dsh-collab-workbench/security/advisories/new)
 
-我们会尽快确认并回复。请在修复发布前不要公开披露细节。
+（仓库 **Security** 标签页 → Advisories → Report a vulnerability）
+
+报告请包含：影响版本、复现步骤、影响面判断。我们会尽快确认并回复。
+请在修复发布前不要公开披露细节。
 
 ---
 

@@ -24,24 +24,27 @@
 
 ---
 
-## 快速开始（3 步）
+## 快速开始
 
-前提：已安装 DSH，且已准备好至少 2 个独立 `DSH_HOME`（各自带自己的 `.credentials.yaml`）。
+前提：已安装 DSH 并至少启动过一次；已准备好至少 2 个独立 `DSH_HOME`（各自带自己的 `.credentials.yaml`）。
 
 ```powershell
-# 1. 克隆 + 配置
+# 1. 克隆
 git clone https://github.com/qwert18819915157/dsh-collab-workbench.git
 cd dsh-collab-workbench
-Copy-Item config.example.json config.json     # 然后编辑它：填你的 workspaceRoot 和 agent home/port
 
-# 2. 装进 DSH 宿主（覆盖到实际加载位置）
-Copy-Item .\lib\* "<你的 DSH_HOME>\profiles\web\node_modules\collab-shell\lib\" -Force
-Copy-Item .\package.json, .\cordis.patch.yml "<你的 DSH_HOME>\profiles\web\node_modules\collab-shell\" -Force
+# 2. 一键安装（换成你宿主 DSH 的 home 目录）
+.\install.ps1 -DshHome "D:\DSH\home"
 
-# 3. 重启 DSH 桌面壳 → 侧边栏出现「多 Agent 协作」
+# 3. 编辑 config.json，填你自己的 workspaceRoot 和 agent home/port
+notepad config.json
+
+# 4. 重启 DSH 桌面壳 → 侧边栏出现「多 Agent 协作」
 ```
 
-详细的安装、配置项与使用流程见下文。
+出问题先跑 `.\doctor.ps1 -DshHome "D:\DSH\home"`，它会告诉你缺什么。
+
+详细的配置项、手动安装方式与使用流程见下文。
 
 ---
 
@@ -102,9 +105,36 @@ DSH 本身是单 agent 的。这个插件把**多个独立 DSH 实例**（各自
 
 ## 安装
 
-### 1. 准备多个 DSH 实例
+### 方式一：一键脚本（推荐）
 
-每个 agent 一份独立 home，例如：
+```powershell
+git clone https://github.com/qwert18819915157/dsh-collab-workbench.git
+cd dsh-collab-workbench
+
+# 把 -DshHome 换成你宿主 DSH 的 home 目录
+.\install.ps1 -DshHome "D:\DSH\home"
+```
+
+脚本会自动完成：创建插件目录 → 复制文件 → 生成 `config.json` → **把插件注册进 profile 的 `dsh.profile.bundles`**（关键步骤，漏了插件不会加载）→ 健康检查。
+
+> 如果提示执行策略限制，用：
+> `powershell -ExecutionPolicy Bypass -File .\install.ps1 -DshHome "D:\DSH\home"`
+
+装完出问题，跑诊断：
+
+```powershell
+.\doctor.ps1 -DshHome "D:\DSH\home"
+```
+
+它会逐项检查文件、注册、配置、workspaceRoot、agent 实例与凭据，并给出修复建议。
+
+---
+
+### 方式二：手动安装
+
+#### 1. 准备多个 DSH 实例
+
+每个 agent 一份独立 home（各自独立的配置与会话），例如：
 
 ```
 D:\DSH\home-A      # agent A
@@ -112,29 +142,51 @@ D:\DSH\home-B      # agent B
 D:\DSH\home-C      # agent C
 ```
 
-每个 home 内放自己的 `.credentials.yaml`（YAML 映射格式）：
+每个 home 内放自己的 `.credentials.yaml`（**YAML 映射格式，冒号不是等号**）：
 
 ```yaml
 DEEPSEEK_API_KEY: sk-your-key-here
 ```
 
-### 2. 把插件放进 host 的 profile
+> 每个 agent 可以用不同的 API Key（各自计费、互不影响）。
+
+#### 2. 复制插件到 profile
 
 ```powershell
-# 源目录 → host 实际加载的 node_modules
-Copy-Item .\lib\*   "<DSH_HOME>\profiles\web\node_modules\collab-shell\lib\" -Force
-Copy-Item .\package.json, .\cordis.patch.yml "<DSH_HOME>\profiles\web\node_modules\collab-shell\" -Force
+$DshHome = "D:\DSH\home"
+$pluginDir = "$DshHome\profiles\web\node_modules\collab-shell"
+
+# 必须先创建目录（这一步最容易漏，不建会直接报错）
+New-Item -ItemType Directory -Path "$pluginDir\lib" -Force | Out-Null
+
+Copy-Item .\lib\*                        $pluginDir\lib\ -Force
+Copy-Item .\package.json, .\cordis.patch.yml  $pluginDir\ -Force
 ```
 
-并在 `<DSH_HOME>\profiles\web\cordis.patch.yml` 注册插件（若未自动注册）：
+#### 3. 注册插件（关键）
 
-```yaml
-- insert:
-    - id: collab-shell
-      name: 'collab-shell'
+DSH 只会加载 `dsh.profile.bundles` 列表里的插件。编辑 `<DSH_HOME>\profiles\web\package.json`：
+
+```json
+{
+  "dependencies": {
+    "collab-shell": "file:D:/path/to/dsh-collab-workbench"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "collab-shell"
+      ]
+    }
+  }
+}
 ```
 
-### 3. 配置
+两个位置都要加：`dependencies` 里声明来源，`dsh.profile.bundles` 里声明加载。
+
+#### 4. 配置
 
 ```powershell
 Copy-Item .\config.example.json .\config.json
@@ -144,12 +196,12 @@ Copy-Item .\config.example.json .\config.json
 或直接用环境变量（优先级更高）：
 
 ```powershell
-$env:DSH_COLLAB_WORKSPACE = "D:\Agent_Workspace"
-$env:DSH_BIN = "D:\DSH\npm\node_modules\@deepseek-ai\dsh\lib\bin.js"
+$env:DSH_COLLAB_WORKSPACE = "C:\dsh-collab-workspace"
+$env:DSH_BIN = "C:\path\to\node_modules\@deepseek-ai\dsh\lib\bin.js"
 $env:DSH_DISPATCH_TOKEN = "your-random-token"
 ```
 
-### 4. 重启 DSH 壳
+#### 5. 重启 DSH 壳
 
 host 端改动需重启 Harness 桌面壳才生效（客户端 `client.js` 刷新页面即可）。
 
@@ -200,6 +252,8 @@ node orchestrator/orchestrator.mjs
 
 ```
 dsh-collab-workbench/
+├── install.ps1            # 一键安装（创建目录/复制/注册/自检）
+├── doctor.ps1             # 诊断脚本（排查装了但用不了）
 ├── lib/
 │   ├── config.js          # 配置加载（唯一入口）
 │   ├── index.js           # host 端：路由 + 调度器 + 会话 RPC 代理
@@ -209,7 +263,7 @@ dsh-collab-workbench/
 ├── src/                   # 早期原型生成器（LEGACY，见文件内说明）
 ├── docs/                  # 规格与设计记录
 ├── config.example.json
-└── cordis.patch.yml
+└── cordis.patch.yml       # 插件自身的 bundle patch（声明 insert）
 ```
 
 ---

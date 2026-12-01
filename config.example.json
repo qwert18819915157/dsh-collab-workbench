@@ -1,6 +1,6 @@
 {
-  "$comment": "复制为 config.json 后按需修改；config.json 已在 .gitignore 中，不会被提交。也可用环境变量覆盖（优先级更高）。",
-  "workspaceRoot": "D:\\Agent_Workspace",
+  "$comment": "复制为 config.json 后按需修改；config.json 已在 .gitignore 中，不会被提交。也可用环境变量覆盖（优先级更高）。下面所有路径都是示例，必须改成你自己的。",
+  "workspaceRoot": "C:\\dsh-collab-workspace",
   "nodeBin": "node",
   "dshBin": "",
   "dispatchToken": "change-me-to-a-random-string",
@@ -10,21 +10,21 @@
       "label": "主力",
       "role": "agent-A",
       "port": 3081,
-      "home": "D:\\DSH\\home-A"
+      "home": "C:\\dsh-home-a"
     },
     {
       "id": "b",
       "label": "质检",
       "role": "agent-B",
       "port": 3082,
-      "home": "D:\\DSH\\home-B"
+      "home": "C:\\dsh-home-b"
     },
     {
       "id": "c",
       "label": "独立评审",
       "role": "agent-C",
       "port": 3083,
-      "home": "D:\\DSH\\home-C"
+      "home": "C:\\dsh-home-c"
     }
   ]
 }
